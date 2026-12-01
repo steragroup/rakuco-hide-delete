@@ -1,39 +1,67 @@
-// ラクコ 利用者一覧（/users）の「削除する」を非表示にし、クリックも止める。
+// ラクコで「利用者そのもの」を削除するボタンを非表示にし、クリックも止める。
+//   - 利用者一覧（/users）の各行の「削除する」
+//   - 利用者の詳細画面（/users/<id>）の「利用者情報を削除する」
+// 支援計画・アセスメントシートなどの「削除する」は対象外（バックアップ運用のため）。
 // ラクコは画面遷移でページを再読み込みしない（SPA）ため、DOM の変化を監視して毎回処理する。
 (() => {
-  const TARGET_PATH = /^\/users\/?$/;   // 利用者一覧のみ
-  const LABEL = '削除する';
   const MARK = 'data-rakuco-delete-hidden';
 
-  const onTargetPage = () => TARGET_PATH.test(location.pathname);
+  const RULES = [
+    {
+      name: '利用者一覧の削除',
+      path: /^\/users\/?$/,
+      label: '削除する',
+      within: 'tbody td',
+      // 文字とゴミ箱アイコンをまとめて包む要素を隠す
+      target: (label) => {
+        const p = label.parentElement;
+        return p && p.querySelector(':scope > svg') ? p : label;
+      },
+    },
+    {
+      name: '利用者詳細の利用者情報削除',
+      path: /^\/users\/[^/]+\/?$/,
+      label: '利用者情報を削除する',
+      within: 'body',
+      // 文字だけを包む枠（ボタンの見た目の部分）ごと隠す
+      target: (label) => {
+        let el = label;
+        while (el.parentElement && el.parentElement !== document.body &&
+               (el.parentElement.innerText || '').trim() === label.textContent.trim()) {
+          el = el.parentElement;
+        }
+        return el;
+      },
+    },
+  ];
 
-  // 「削除する」の文字だけを直接持つ要素か
-  const isDeleteLabel = (el) =>
-    [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim() === LABEL);
+  const activeRules = () => RULES.filter((r) => r.path.test(location.pathname));
 
-  // 文字とゴミ箱アイコンをまとめて包む要素（無ければ文字の要素そのもの）
-  const deleteGroupOf = (label) => {
-    const parent = label.parentElement;
-    if (parent && parent.querySelector(':scope > svg') && parent.closest('td')) return parent;
-    return label;
+  // 指定の文字だけを直接持つ要素か
+  const hasOwnText = (el, text) =>
+    [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim() === text);
+
+  const hide = (el) => {
+    el.setAttribute(MARK, '');
+    el.style.setProperty('display', 'none', 'important');
+    el.style.setProperty('pointer-events', 'none', 'important');
   };
 
   const hideAll = () => {
-    if (!onTargetPage()) return;
-    document.querySelectorAll('tbody td div, tbody td span').forEach((el) => {
-      if (el.hasAttribute(MARK) || !isDeleteLabel(el)) return;
-      const group = deleteGroupOf(el);
-      group.setAttribute(MARK, '');
-      group.style.setProperty('display', 'none', 'important');
-      group.style.setProperty('pointer-events', 'none', 'important');
-    });
+    for (const rule of activeRules()) {
+      document.querySelectorAll(rule.within).forEach((scope) => {
+        scope.querySelectorAll('div, span, p, button, a').forEach((el) => {
+          if (el.closest(`[${MARK}]`) || !hasOwnText(el, rule.label)) return;
+          hide(rule.target(el));
+        });
+      });
+    }
   };
 
-  // 万一表示が残っても、削除の部分へのクリックは捕まえて止める
+  // 万一表示が残っても、隠した部分へのクリックは捕まえて止める
   document.addEventListener(
     'click',
     (e) => {
-      if (!onTargetPage()) return;
       const t = e.target instanceof Element ? e.target : null;
       if (t && t.closest(`[${MARK}]`)) {
         e.stopImmediatePropagation();

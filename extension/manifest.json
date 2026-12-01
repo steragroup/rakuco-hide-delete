@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "ラクコ 利用者削除ボタン非表示",
-  "version": "1.0.0",
-  "description": "ラクコの利用者一覧にある「削除する」を非表示にし、押せないようにします。",
+  "version": "1.0.1",
+  "description": "ラクコで利用者そのものを削除するボタン（利用者一覧の「削除する」・利用者詳細の「利用者情報を削除する」）を非表示にし、押せないようにします。",
   "content_scripts": [
     {
       "matches": ["https://coala-prod-member.web.app/*"],
